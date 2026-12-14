@@ -1481,6 +1481,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 Native.note("[nxlaunch] pipeline catalog unavailable: " + invalid.getMessage());
             }
             meshPolicy(id, env);
+            if (BuildConfig.NX_DIAG) RunLogPrune.prune(getApplicationContext(), log);   // diagnostic build only
             int r = Native.start(args, env.toArray(new String[0]), log.getPath(), files.getPath());
             if (r == 0) gameMode(id);   // EVOLVED: 273
             if (r != 0) throw new IOException("the host did not start (" + r + (r == -1 ? ": a start was already tried in this process" : "") + ")");

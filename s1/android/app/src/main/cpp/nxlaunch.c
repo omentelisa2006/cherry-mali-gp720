@@ -31,6 +31,9 @@ int nxhost_main(int argc, char **argv);
 #include "input_android.h"
 #include "../../../../../dm/peanuts/peanuts_local.h"   // PEANUTS: pn_local_ipv4_at (log_env)
 #include "vk_android.h"
+#ifdef NX_DIAG
+#include "diag_sampler.h"   /* diagnostic build only */
+#endif
 #pragma weak nxhost_env_changed
 void nxhost_env_changed(void);
 #pragma weak nxhost_set_window
@@ -201,6 +204,9 @@ static void *host_thread(void *p) {
     int rc = nxhost_main(g_run.argc, g_run.argv);
     fprintf(stderr, "[nxlaunch] nxhost_main returned %d: the game ended\n", rc);
     { char b[48]; size_t n = rec_str(b, 0, "state=host_exit\nrc="); if (rc < 0) { b[n++] = '-'; n = rec_num(b, n, (unsigned long long)-(long long)rc, 0); } else n = rec_num(b, n, (unsigned)rc, 0); b[n++] = '\n'; exit_append(b, n); }
+#ifdef NX_DIAG
+    diag_stop();   /* diagnostic build only: the sampler ends before the process does */
+#endif
     struct timespec ts = {0, 300000000}; nanosleep(&ts, NULL);   // logcat_tail's last lines
     _exit(rc);   // the host cannot be started twice in one process: the game process ends with it
 }
@@ -366,8 +372,16 @@ JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_start(JNIEnv *env, jclas
     user_select_setup(env);
     ctrl_setup(env);
     pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, HOST_STACK);
+#ifdef NX_DIAG
+    diag_start(g_log_fd);   /* diagnostic build only: 1 Hz [diag] lines in this run log. Started BEFORE the host thread exists, so host_thread's diag_stop always finds it */
+#endif
     pthread_t t; int r = pthread_create(&t, &a, host_thread, NULL); pthread_attr_destroy(&a);
-    if (r) { fprintf(stderr, "[nxlaunch] cannot start the host thread: %s\n", strerror(r)); return -3; }
+    if (r) {
+#ifdef NX_DIAG
+        diag_stop();   /* the host did not start: stop the sampler that diag_start began above */
+#endif
+        fprintf(stderr, "[nxlaunch] cannot start the host thread: %s\n", strerror(r)); return -3;
+    }
     pthread_detach(t);
     return 0;
 }

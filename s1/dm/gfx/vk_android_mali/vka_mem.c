@@ -3405,3 +3405,23 @@ static void fb_gone(uintptr_t lo, uintptr_t hi, int back) {
                                                   k, k == 1 ? "" : "s", rb / 1048576.0, (mono_ns() - t0) / 1e6, lostn ? " (a failed mremap took a range down: mapped again from the copy)" : "", st);
 }
 #endif
+
+/* ---- Diagnostic build (NX_DIAG): read-only accessors for diag_sampler.c. They read the counters and the cached join reading;
+ * they change nothing, take no lock except g_join_mu (a leaf lock held for one struct copy), and never refresh join_mem(). ---- */
+__attribute__((visibility("default"))) void nxhost_diag_counts(uint64_t *rel_live, uint64_t *rel_whole) {
+    if (rel_live) *rel_live = atomic_load(&g_rel_live);
+    if (rel_whole) *rel_whole = atomic_load(&g_rel_whole);
+}
+__attribute__((visibility("default"))) int nxhost_diag_join(uint64_t *cap, uint64_t *avail, uint64_t *reserve, int *pressed) {
+    pthread_mutex_lock(&g_join_mu);
+    join_mem_t m = g_join_mem;
+    pthread_mutex_unlock(&g_join_mu);
+    if (!m.ns) return 0;   /* the join cap has not been measured yet */
+    if (cap) *cap = m.cap;
+    if (avail) *avail = m.avail;
+    if (reserve) *reserve = m.reserve;
+    if (pressed) *pressed = m.pressed;
+    return 1;
+}
+/* the fileback totals line (read under g_fbmu, as shp_report reads it) through the exported name: libnxhost exports nxhost_* only */
+__attribute__((visibility("default"))) int nxhost_diag_fileback_line(char *b, size_t n) { return dm_gfx_fileback_line(b, n); }

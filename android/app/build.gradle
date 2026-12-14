@@ -43,6 +43,7 @@ def nxFlavor = providers.gradleProperty('nxFlavor').getOrElse('standard')
 if (!(nxFlavor in ['standard', 'mali', 'legacy'])) throw new GradleException("nxFlavor must be standard, mali or legacy, not $nxFlavor")
 def nxEdition = 'Cherry Native ' + nxFlavor.capitalize()   // the name the player sees: Cherry Native Standard | Mali | Legacy
 def nxOldAndroid = nxFlavor in ['mali', 'legacy']   // Android 10 (API 29) and up
+def nxDiag = providers.gradleProperty('nxDiag').getOrElse('false') == 'true'   // diagnostic build: -PnxDiag=true (1 Hz memory sampler, prune and shared marks)
 def nxS2 = nxFlavor != 'legacy'   // Legacy carries no Switch 2 host: those phones cannot hold a Switch 2 game in memory
 def nxSpoof = providers.gradleProperty('nxSpoof').getOrElse('')
 def nxSpoofIds = [ludashi: 'com.ludashi.benchmark', antutu: 'com.antutu.ABenchMark']
@@ -316,6 +317,7 @@ android {
         buildConfigField 'String', 'NX_FLAVOR', "\"$nxFlavor\""
         buildConfigField 'String', 'NX_EDITION', "\"$nxEdition\""
         buildConfigField 'boolean', 'NX_S2', "$nxS2"
+        buildConfigField 'boolean', 'NX_DIAG', "$nxDiag"
         buildConfigField 'String', 'NX_SPOOF', "\"$nxSpoof\""
         buildConfigField 'String', 'NX_XLATE_SOURCE', "\"${lockOf('xlate_source')}\""
         // The rewriter's files in pack_android.py's rewrite key (its REWRITER tuple): the launcher computes the key a pack's code must have (PackCheck)
@@ -482,7 +484,7 @@ tasks.register('apk', Copy) {
     from(layout.buildDirectory.dir('outputs/apk/release')) { include '*.apk' }
     into layout.projectDirectory.dir('out')
     // cherry-native-<version>-<flavor>.apk: the updater takes the release asset of its own flavor (UpdateCheck.FLAVOR_MARK)
-    rename { nxLive ? "banana-native-${nxVersion}${nxMinSdk < 33 && !nxOldAndroid ? '-android12' : ''}.apk" : nxPlay ? 'nxnative-android-play.apk' : nxApp ? "cherry-native-${nxVersion}-${nxFlavor}.apk" : 'nxnative-android.apk' }
+    rename { nxLive ? "banana-native-${nxVersion}${nxMinSdk < 33 && !nxOldAndroid ? '-android12' : ''}.apk" : nxPlay ? 'nxnative-android-play.apk' : nxApp ? "cherry-native-${nxVersion}-${nxFlavor}${nxDiag ? '-diag' : ''}.apk" : 'nxnative-android.apk' }
 }
 
 // The GPU drivers the APK carries (BundledDrivers.java installs them once): every *.zip of -PnxBundledDrivers=<folder> (default: android/app/bundled_drivers/<flavor>,

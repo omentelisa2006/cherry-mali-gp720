@@ -50,7 +50,9 @@ public final class LogProvider extends ContentProvider {
 
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         if (!"r".equals(mode)) throw new SecurityException("logs are read-only");
-        return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY);
+        java.io.File f = file(uri);
+        if (BuildConfig.NX_DIAG) RunLogPrune.markShared(f);   // diagnostic build only: the prune keeps unshared logs
+        return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
     @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {

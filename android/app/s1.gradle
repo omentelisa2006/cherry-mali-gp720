@@ -374,7 +374,8 @@ tasks.named('preBuild') { dependsOn s1Config }
 // legacy builds the standard replay with its Vulkan 1.1/1.2 paths (NX_VK_LEGACY); mali and legacy build for Android 10 (API 29), standard for API 31 as before
 def s1Flavor = providers.gradleProperty('nxFlavor').getOrElse('standard')
 def s1Mali = s1Flavor == 'mali', s1Legacy = s1Flavor == 'legacy'
-def s1Build = layout.buildDirectory.dir(s1Mali ? 's1host-mali' : s1Legacy ? 's1host-legacy' : 's1host')
+def s1Diag = providers.gradleProperty('nxDiag').getOrElse('false') == 'true'   // diagnostic build: -PnxDiag=true
+def s1Build = layout.buildDirectory.dir((s1Mali ? 's1host-mali' : s1Legacy ? 's1host-legacy' : 's1host') + (s1Diag ? '-diag' : ''))
 def s1Jni = layout.buildDirectory.dir('s1jni')
 def s1Host = tasks.register('nxS1Host') {
     outputs.upToDateWhen { false }   // ninja decides what is out of date
@@ -388,7 +389,7 @@ def s1Host = tasks.register('nxS1Host') {
         if (!new File(b, 'build.ninja').isFile())
             run([cmake.path, '-G', 'Ninja', "-DCMAKE_MAKE_PROGRAM=${ninja.path}", "-DCMAKE_TOOLCHAIN_FILE=${new File(ndk, 'build/cmake/android.toolchain.cmake').path}",
                  '-DANDROID_ABI=arm64-v8a', "-DANDROID_PLATFORM=android-${s1Mali || s1Legacy ? 29 : 31}", '-DCMAKE_BUILD_TYPE=RelWithDebInfo', '-DNX_GENERIC_HOST=ON', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON',
-                 "-DNX_LSFG=${s1Legacy ? 'OFF' : 'ON'}", "-DNX_VK_MALI=${s1Mali ? 'ON' : 'OFF'}", "-DNX_VK_LEGACY=${s1Legacy ? 'ON' : 'OFF'}", file('../s1host').path])
+                 "-DNX_LSFG=${s1Legacy ? 'OFF' : 'ON'}", "-DNX_VK_MALI=${s1Mali ? 'ON' : 'OFF'}", "-DNX_VK_LEGACY=${s1Legacy ? 'ON' : 'OFF'}", "-DNX_DIAG=${s1Diag ? 'ON' : 'OFF'}", file('../s1host').path])
         // Wave 3 (Peanuts 0.2.0): the mod libraries, one per dm/mods/<name> (libpn_mod_<name>.so: CTGP's MK8 cups and HUD, DBFZ's aspect), which hle_mod.c opens by name
         def mods = new File(s1Repo, 'dm/mods').listFiles()?.findAll { it.isDirectory() }?.collect { it.name }?.sort() ?: []
         run([ninja.path, 'nxhost', 'nxlaunch', 'nximport'] + mods.collect { "pn_mod_$it" })
